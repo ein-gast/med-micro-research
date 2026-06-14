@@ -4,24 +4,45 @@ import (
 	"blur-seq/pkg/algo"
 	"fmt"
 	"image"
-	"image/gif"
 	_ "image/gif"
-	"image/jpeg"
 	_ "image/jpeg"
 	"image/png"
-	_ "image/png"
 	"log"
 	"os"
 	"path"
+	"runtime/pprof"
 	"strings"
 )
 
 func main() {
 
+	var withProfile = false
+
+	helpAndExit := func() {
+		fmt.Println("Usage:")
+		fmt.Println(" blur-seg <image1> <image2> <image3> ...")
+		fmt.Println(" blur-seg --prof <image1> <image2> <image3> ...")
+		os.Exit(1)
+	}
+
 	inputImages := os.Args[1:]
 	if len(inputImages) == 0 || inputImages[0] == "-h" || inputImages[0] == "--help" {
-		fmt.Println("Usage: blur-seg <image1> <image2> <image3> ...")
-		os.Exit(1)
+		helpAndExit()
+	}
+	if inputImages[0] == "--prof" {
+		withProfile = true
+		inputImages = inputImages[1:]
+	}
+
+	if withProfile {
+		const profileFile = ".cpuprofile"
+		pout, err := os.Create(profileFile)
+		if err != nil {
+			log.Fatal(err)
+		}
+		defer pout.Close()
+		log.Println("Profiling to:", profileFile)
+		pprof.StartCPUProfile(pout)
 	}
 
 	for _, f := range inputImages {
@@ -32,6 +53,10 @@ func main() {
 			continue
 		}
 		log.Println("Ok")
+	}
+
+	if withProfile {
+		pprof.StopCPUProfile()
 	}
 
 }
@@ -59,14 +84,7 @@ func processFile(inFileName string) error {
 	}
 	defer out.Close()
 
-	switch strings.ToLower(baseExt) {
-	case ".jpg", ".jpeg":
-		img, err = jpeg.Decode(in)
-	case ".png":
-		img, err = png.Decode(in)
-	case ".gif":
-		img, err = gif.Decode(in)
-	}
+	img, _, err = image.Decode(in)
 	if err != nil {
 		return err
 	}
